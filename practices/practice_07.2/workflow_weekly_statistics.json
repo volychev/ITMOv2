@@ -1,0 +1,590 @@
+{
+  "name": "Practice 7.2: Weekly GitHub Issues Statistics",
+  "nodes": [
+    {
+      "id": "e8858d38-8380-4614-8a3f-bcd939d40685",
+      "name": "Weekly Cron (Mon 09:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * MON"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d840c163-478a-494e-98d7-27eee0a5823c",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "415c8292-ea23-49a2-ad79-a9c9d58085bd",
+      "name": "Compute Week Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const now = new Date();\nconst weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\nreturn [{\n  json: {\n    repo: 'volychev/ITMOv2',\n    since: weekAgo.toISOString(),\n    week_start: weekAgo.toISOString().slice(0, 10),\n    week_end: now.toISOString().slice(0, 10),\n  }\n}];"
+      }
+    },
+    {
+      "id": "cdd9945c-aed5-49a0-90d1-67c27698cd5d",
+      "name": "GH API 1: Issues (7d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues?state=all&since={{ $json.since }}&per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-weekly-stats"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f3a8f1cb-72ad-4676-9d24-a900de61c7fc",
+      "name": "GH API 2: Closed Issues (7d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $('Compute Week Window').first().json.repo }}/issues?state=closed&since={{ $('Compute Week Window').first().json.since }}&per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-weekly-stats"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "426cb401-bcdb-4351-b7e1-cbd3faed26ce",
+      "name": "GH API 3: Pull Requests (7d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $('Compute Week Window').first().json.repo }}/pulls?state=all&sort=updated&direction=desc&per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-weekly-stats"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "3e8f44ed-e154-4375-a72a-7550913a21e4",
+      "name": "GH API 4: Issue Comments (7d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $('Compute Week Window').first().json.repo }}/issues/comments?since={{ $('Compute Week Window').first().json.since }}&per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-weekly-stats"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e8191f66-9b13-48e1-ae4e-330e87768047",
+      "name": "Read Previous Week Stats",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "SymG1vCyvlNyhcIj",
+          "mode": "id"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "af106da9-43f7-4146-957b-92b9db0cd33d",
+      "name": "Group Stats & Compute Delta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const win = $('Compute Week Window').first().json;\nconst sinceMs = new Date(win.since).getTime();\n\nconst allIssuesRaw = $('GH API 1: Issues (7d)').all().map(i => i.json).filter(x => x && x.number && !x.pull_request);\nconst closedIssuesRaw = $('GH API 2: Closed Issues (7d)').all().map(i => i.json).filter(x => x && x.number && !x.pull_request);\nconst prsRaw = $('GH API 3: Pull Requests (7d)').all().map(i => i.json).filter(x => x && x.number);\nconst commentsRaw = $('GH API 4: Issue Comments (7d)').all().map(i => i.json).filter(x => x && x.id);\nconst historyRaw = $('Read Previous Week Stats').all().map(i => i.json).filter(x => x && x.week_end);\n\n// Issues created during the past 7 days\nconst openedThisWeek = allIssuesRaw.filter(i => new Date(i.created_at).getTime() >= sinceMs);\nconst closedThisWeek = closedIssuesRaw.filter(i => i.closed_at && new Date(i.closed_at).getTime() >= sinceMs);\nconst prsOpenedThisWeek = prsRaw.filter(p => new Date(p.created_at).getTime() >= sinceMs);\nconst prsMergedThisWeek = prsRaw.filter(p => p.merged_at && new Date(p.merged_at).getTime() >= sinceMs);\nconst commentsThisWeek = commentsRaw.filter(c => new Date(c.created_at).getTime() >= sinceMs);\n\nfunction classifyFromLabels(issue) {\n  const names = (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name).toLowerCase());\n  if (names.includes('bug')) return 'bug';\n  if (names.includes('task')) return 'task';\n  if (names.includes('feature-request') || names.includes('feature')) return 'feature';\n  if (names.includes('needs-triage')) return 'needs_triage';\n  return 'other';\n}\n\nconst byType = { bug: 0, task: 0, feature: 0, needs_triage: 0, other: 0 };\nconst byAuthor = {};\n\nfor (const iss of openedThisWeek) {\n  const t = classifyFromLabels(iss);\n  byType[t] = (byType[t] || 0) + 1;\n  const author = iss.user?.login || 'unknown';\n  if (!byAuthor[author]) {\n    byAuthor[author] = { author, total: 0, bug: 0, task: 0, feature: 0, needs_triage: 0, other: 0 };\n  }\n  byAuthor[author].total += 1;\n  byAuthor[author][t] += 1;\n}\n\nconst authorsList = Object.values(byAuthor).sort((a, b) => b.total - a.total);\n\nconst current = {\n  week_start: win.week_start,\n  week_end: win.week_end,\n  total_opened: openedThisWeek.length,\n  total_closed: closedThisWeek.length,\n  bugs: byType.bug,\n  tasks: byType.task,\n  features: byType.feature,\n  needs_triage: byType.needs_triage,\n  other: byType.other,\n  prs_opened: prsOpenedThisWeek.length,\n  prs_merged: prsMergedThisWeek.length,\n  comments_count: commentsThisWeek.length,\n  authors_json: JSON.stringify(authorsList),\n};\n\n// Find most recent previous week record (different week_end)\nconst prevCandidates = historyRaw\n  .filter(r => String(r.week_end) !== String(win.week_end))\n  .sort((a, b) => String(b.week_end).localeCompare(String(a.week_end)));\nconst prev = prevCandidates[0] || null;\n\nfunction calcDelta(cur, old) {\n  if (old === null || old === undefined) return { diff: 0, label: 'н/д' };\n  const d = Number(cur) - Number(old);\n  return { diff: d, label: d > 0 ? `+${d}` : String(d) };\n}\n\nconst deltas = {\n  total_opened: calcDelta(current.total_opened, prev?.total_opened),\n  total_closed: calcDelta(current.total_closed, prev?.total_closed),\n  bugs: calcDelta(current.bugs, prev?.bugs),\n  tasks: calcDelta(current.tasks, prev?.tasks),\n  features: calcDelta(current.features, prev?.features),\n  needs_triage: calcDelta(current.needs_triage, prev?.needs_triage),\n  prs_merged: calcDelta(current.prs_merged, prev?.prs_merged),\n};\n\nreturn [{\n  json: {\n    repo: win.repo,\n    ...current,\n    by_type: byType,\n    by_author: authorsList,\n    prev_week: prev,\n    deltas,\n  }\n}];"
+      }
+    },
+    {
+      "id": "79c5f705-2a62-448d-bdec-0262e873ad9e",
+      "name": "Save Weekly Stats to Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "SymG1vCyvlNyhcIj",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "week_end",
+              "condition": "eq",
+              "keyValue": "={{ $json.week_end }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "week_start": "={{ $json.week_start }}",
+            "week_end": "={{ $json.week_end }}",
+            "total_opened": "={{ $json.total_opened }}",
+            "total_closed": "={{ $json.total_closed }}",
+            "bugs": "={{ $json.bugs }}",
+            "tasks": "={{ $json.tasks }}",
+            "features": "={{ $json.features }}",
+            "needs_triage": "={{ $json.needs_triage }}",
+            "prs_merged": "={{ $json.prs_merged }}",
+            "authors_json": "={{ $json.authors_json }}"
+          },
+          "matchingColumns": [
+            "week_end"
+          ],
+          "schema": [
+            {
+              "id": "week_start",
+              "displayName": "week_start",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "week_end",
+              "displayName": "week_end",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "total_opened",
+              "displayName": "total_opened",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "total_closed",
+              "displayName": "total_closed",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "bugs",
+              "displayName": "bugs",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "tasks",
+              "displayName": "tasks",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "features",
+              "displayName": "features",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "needs_triage",
+              "displayName": "needs_triage",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "prs_merged",
+              "displayName": "prs_merged",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "authors_json",
+              "displayName": "authors_json",
+              "type": "string",
+              "display": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "016d2b1a-627a-4b9f-9d3c-49f9ecdb8e65",
+      "name": "AI Weekly Annotation",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2180,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Ты — инженерный менеджер проекта `{{ $('Group Stats & Compute Delta').first().json.repo }}`.\nПроанализируй еженедельную статистику GitHub Issues за период {{ $('Group Stats & Compute Delta').first().json.week_start }} — {{ $('Group Stats & Compute Delta').first().json.week_end }} и её изменение (Δ) относительно прошлой недели ({{ $('Group Stats & Compute Delta').first().json.prev_week ? $('Group Stats & Compute Delta').first().json.prev_week.week_start + ' — ' + $('Group Stats & Compute Delta').first().json.prev_week.week_end : 'нет данных' }}).\n\nТекущая неделя:\n- Всего открыто Issues: {{ $('Group Stats & Compute Delta').first().json.total_opened }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.total_opened.label }})\n- Закрыто Issues: {{ $('Group Stats & Compute Delta').first().json.total_closed }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.total_closed.label }})\n- Bugs: {{ $('Group Stats & Compute Delta').first().json.bugs }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.bugs.label }})\n- Tasks: {{ $('Group Stats & Compute Delta').first().json.tasks }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.tasks.label }})\n- Feature requests: {{ $('Group Stats & Compute Delta').first().json.features }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.features.label }})\n- Needs triage: {{ $('Group Stats & Compute Delta').first().json.needs_triage }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.needs_triage.label }})\n- Смёрджено PR: {{ $('Group Stats & Compute Delta').first().json.prs_merged }} (Δ: {{ $('Group Stats & Compute Delta').first().json.deltas.prs_merged.label }})\n- Комментариев за неделю: {{ $('Group Stats & Compute Delta').first().json.comments_count }}\n- По авторам: {{ $('Group Stats & Compute Delta').first().json.authors_json }}\n\nНапиши краткую, содержательную аннотацию на русском языке (3–5 предложений): отметь ключевые изменения по Δ, возможные узкие места (например, needs-triage или рост багов) и дай 1–2 практические рекомендации команде на следующую неделю. Без markdown-заголовков, чистый текст.",
+        "batching": {}
+      }
+    },
+    {
+      "id": "1dbd2b93-46c6-4bd2-a2bb-d4b224b57151",
+      "name": "OpenAI Chat Model (Report)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2180,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "ND6kUH83vuXyZIqu",
+          "name": "VseLLM OpenAI"
+        }
+      },
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-4.1-mini",
+          "mode": "id"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      }
+    },
+    {
+      "id": "225f604a-9a33-4a22-a6d4-fa958c68a404",
+      "name": "Build HTML Email Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const stats = $('Group Stats & Compute Delta').first().json;\nconst aiText = String($json.text || $json.output || 'Аннотация не сформирована.').trim();\nconst prev = stats.prev_week;\n\nfunction deltaBadge(d) {\n  if (!d || d.label === 'н/д') return '<span style=\"color:#6b7280;\">н/д</span>';\n  const color = d.diff > 0 ? '#dc2626' : (d.diff < 0 ? '#16a34a' : '#6b7280');\n  return `<strong style=\"color:${color};\">${d.label}</strong>`;\n}\n\nfunction deltaBadgeGoodUp(d) {\n  if (!d || d.label === 'н/д') return '<span style=\"color:#6b7280;\">н/д</span>';\n  const color = d.diff > 0 ? '#16a34a' : (d.diff < 0 ? '#dc2626' : '#6b7280');\n  return `<strong style=\"color:${color};\">${d.label}</strong>`;\n}\n\nconst typeRows = [\n  { label: '🐛 Bug', cur: stats.bugs, old: prev?.bugs ?? '—', d: stats.deltas.bugs },\n  { label: '📋 Task', cur: stats.tasks, old: prev?.tasks ?? '—', d: stats.deltas.tasks },\n  { label: '✨ Feature Request', cur: stats.features, old: prev?.features ?? '—', d: stats.deltas.features },\n  { label: '⚠️ Needs Triage', cur: stats.needs_triage, old: prev?.needs_triage ?? '—', d: stats.deltas.needs_triage },\n  { label: '📦 Всего открыто Issues', cur: stats.total_opened, old: prev?.total_opened ?? '—', d: stats.deltas.total_opened },\n];\n\nconst typeRowsHtml = typeRows.map(r => `\n  <tr>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;\">${r.label}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;font-weight:600;\">${r.cur}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;color:#6b7280;\">${r.old}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${deltaBadge(r.d)}</td>\n  </tr>\n`).join('');\n\nconst authors = stats.by_author || [];\nconst authorRowsHtml = authors.length > 0\n  ? authors.map(a => `\n    <tr>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;font-weight:600;\">@${a.author}</td>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${a.total}</td>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${a.bug}</td>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${a.task}</td>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${a.feature}</td>\n      <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:center;\">${a.needs_triage}</td>\n    </tr>\n  `).join('')\n  : '<tr><td colspan=\"6\" style=\"padding:12px;text-align:center;color:#6b7280;\">Новых Issues за неделю нет</td></tr>';\n\nconst escapedAi = aiText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\n/g, '<br>');\n\nconst html = `\n<!DOCTYPE html>\n<html lang=\"ru\">\n<body style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f4f6;margin:0;padding:24px;color:#111827;\">\n  <div style=\"max-width:680px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);\">\n    <div style=\"background:#111827;color:#ffffff;padding:24px 28px;\">\n      <h1 style=\"margin:0;font-size:20px;\">📊 Еженедельный отчёт GitHub Issues</h1>\n      <p style=\"margin:6px 0 0;color:#9ca3af;font-size:14px;\">\n        Репозиторий: <strong>${stats.repo}</strong> · Период: ${stats.week_start} — ${stats.week_end}\n      </p>\n    </div>\n\n    <div style=\"padding:24px 28px;\">\n      <div style=\"display:flex;gap:12px;margin-bottom:24px;\">\n        <div style=\"flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:center;\">\n          <div style=\"font-size:12px;color:#6b7280;\">Открыто Issues</div>\n          <div style=\"font-size:22px;font-weight:700;margin-top:4px;\">${stats.total_opened}</div>\n          <div style=\"font-size:12px;margin-top:2px;\">Δ ${deltaBadge(stats.deltas.total_opened)}</div>\n        </div>\n        <div style=\"flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:center;\">\n          <div style=\"font-size:12px;color:#6b7280;\">Закрыто Issues</div>\n          <div style=\"font-size:22px;font-weight:700;margin-top:4px;\">${stats.total_closed}</div>\n          <div style=\"font-size:12px;margin-top:2px;\">Δ ${deltaBadgeGoodUp(stats.deltas.total_closed)}</div>\n        </div>\n        <div style=\"flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:center;\">\n          <div style=\"font-size:12px;color:#6b7280;\">Смёрджено PR</div>\n          <div style=\"font-size:22px;font-weight:700;margin-top:4px;\">${stats.prs_merged}</div>\n          <div style=\"font-size:12px;margin-top:2px;\">Δ ${deltaBadgeGoodUp(stats.deltas.prs_merged)}</div>\n        </div>\n        <div style=\"flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:center;\">\n          <div style=\"font-size:12px;color:#6b7280;\">Комментариев</div>\n          <div style=\"font-size:22px;font-weight:700;margin-top:4px;\">${stats.comments_count}</div>\n          <div style=\"font-size:12px;color:#6b7280;margin-top:2px;\">за 7 дней</div>\n        </div>\n      </div>\n\n      <h2 style=\"font-size:16px;margin:0 0 10px;\">1. Статистика по типам Issues и Δ к прошлой неделе</h2>\n      <table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px;\">\n        <thead>\n          <tr style=\"background:#f9fafb;text-align:left;\">\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;\">Тип</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Эта неделя</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Прошлая неделя</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Δ</th>\n          </tr>\n        </thead>\n        <tbody>${typeRowsHtml}</tbody>\n      </table>\n\n      <h2 style=\"font-size:16px;margin:0 0 10px;\">2. Статистика по авторам</h2>\n      <table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px;\">\n        <thead>\n          <tr style=\"background:#f9fafb;text-align:left;\">\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;\">Автор</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Всего</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Bug</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Task</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Feature</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:center;\">Triage</th>\n          </tr>\n        </thead>\n        <tbody>${authorRowsHtml}</tbody>\n      </table>\n\n      <div style=\"background:#eff6ff;border-left:4px solid #2563eb;border-radius:6px;padding:16px 18px;margin-bottom:12px;\">\n        <h3 style=\"margin:0 0 8px;font-size:15px;color:#1e40af;\">🤖 AI-комментарий недели</h3>\n        <p style=\"margin:0;font-size:14px;line-height:1.55;color:#1f2937;\">${escapedAi}</p>\n      </div>\n\n      <p style=\"font-size:12px;color:#9ca3af;margin-top:20px;text-align:center;\">\n        Сгенерировано автоматически в n8n · Cron: 0 9 * * MON · Data Table: weekly_issues_stats\n      </p>\n    </div>\n  </div>\n</body>\n</html>\n`.trim();\n\nreturn [{\n  json: {\n    subject: `📊 Еженедельный отчёт GitHub Issues (${stats.repo}): ${stats.week_start} — ${stats.week_end}`,\n    to: 'volychevk@gmail.com',\n    html,\n    ai_comment: aiText,\n    stats,\n  }\n}];"
+      }
+    },
+    {
+      "id": "04313086-27f6-4367-a33c-16518b774dd2",
+      "name": "Send Weekly Report (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2740,
+        300
+      ],
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "e91e413d-979d-43ad-b547-9d42e712a4a2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "iKP6IqU1JlSILAIF",
+          "name": "Gmail account 40"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Weekly Cron (Mon 09:00)": {
+      "main": [
+        [
+          {
+            "node": "Compute Week Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Compute Week Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Week Window": {
+      "main": [
+        [
+          {
+            "node": "GH API 1: Issues (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GH API 1: Issues (7d)": {
+      "main": [
+        [
+          {
+            "node": "GH API 2: Closed Issues (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GH API 2: Closed Issues (7d)": {
+      "main": [
+        [
+          {
+            "node": "GH API 3: Pull Requests (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GH API 3: Pull Requests (7d)": {
+      "main": [
+        [
+          {
+            "node": "GH API 4: Issue Comments (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GH API 4: Issue Comments (7d)": {
+      "main": [
+        [
+          {
+            "node": "Read Previous Week Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Previous Week Stats": {
+      "main": [
+        [
+          {
+            "node": "Group Stats & Compute Delta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group Stats & Compute Delta": {
+      "main": [
+        [
+          {
+            "node": "Save Weekly Stats to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Weekly Stats to Data Table": {
+      "main": [
+        [
+          {
+            "node": "AI Weekly Annotation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Report)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Weekly Annotation",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Weekly Annotation": {
+      "main": [
+        [
+          {
+            "node": "Build HTML Email Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HTML Email Report": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "versionId": "d41a744c-6816-4e1c-ab48-aa25a411b75e",
+  "meta": {},
+  "id": "lv8WWDTSMiY1tVHT",
+  "tags": []
+}

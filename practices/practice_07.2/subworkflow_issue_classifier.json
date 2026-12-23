@@ -1,0 +1,157 @@
+{
+  "name": "Practice 7.2: Sub-workflow Issue Classifier",
+  "nodes": [
+    {
+      "id": "3bbff53f-5d97-4ef8-9e6c-8379ef515522",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "body",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c16b681c-e1e8-45fe-8f09-cb5380a1f28f",
+      "name": "AI Issue Classifier",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        280,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Classify the following GitHub Issue into one of: bug, task, feature, unknown.\nRules:\n- bug: concrete crash, error, exception, broken behavior with clear details (confidence 0.88-0.98).\n- feature: concrete request for a new capability or enhancement (confidence 0.88-0.98).\n- task: concrete documentation, refactoring, config, or operational task (confidence 0.88-0.96).\n- unknown: vague, short, or ambiguous report lacking concrete details (e.g. 'Иногда не работает', 'Что-то странное') -> MUST return type='unknown' and confidence between 0.25 and 0.55.\n\nRespond with ONLY a valid JSON object containing keys \"type\" and \"confidence\", nothing else.\n\nIssue Title: {{ $json.title }}\nIssue Body: {{ $json.body }}",
+        "hasOutputParser": true,
+        "batching": {}
+      }
+    },
+    {
+      "id": "35079525-0793-44d9-8caa-ce4fa3552d73",
+      "name": "OpenAI Chat Model (Classifier)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "ND6kUH83vuXyZIqu",
+          "name": "VseLLM OpenAI"
+        }
+      },
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-4.1-mini",
+          "mode": "id"
+        },
+        "options": {
+          "temperature": 0.1,
+          "responseFormat": "json_object"
+        }
+      }
+    },
+    {
+      "id": "14152772-3a1e-4b03-bf99-e91e4e1c0d50",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"type\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"bug\",\n        \"task\",\n        \"feature\",\n        \"unknown\"\n      ]\n    },\n    \"confidence\": {\n      \"type\": \"number\"\n    }\n  },\n  \"required\": [\n    \"type\",\n    \"confidence\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "e43a7388-9eaf-4cac-aac7-6315ffa761f4",
+      "name": "Normalize Classifier Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const out = $json.output || $json;\nreturn {\n  json: {\n    type: String(out.type || 'unknown').toLowerCase().trim(),\n    confidence: Number(out.confidence ?? 0),\n  }\n};"
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "AI Issue Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Classifier)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Issue Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Issue Classifier",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Issue Classifier": {
+      "main": [
+        [
+          {
+            "node": "Normalize Classifier Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "versionId": "f3d96993-665d-49f4-9fcd-849c2a057a81",
+  "meta": {},
+  "id": "NwyNaXvZ6g59dQtG",
+  "tags": []
+}
