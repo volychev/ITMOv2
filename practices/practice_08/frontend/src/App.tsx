@@ -194,12 +194,16 @@ export const App: React.FC = () => {
                   <CircularProgress size={40} sx={{ mb: 2 }} />
                   <Typography variant="h6" gutterBottom>
                     {isSubmitting
-                      ? 'Проверяем папку и запрашиваем n8n...'
+                      ? lastRequest?.withAiReview
+                        ? 'Проверяем папку и запрашиваем n8n...'
+                        : 'Выполняем локальный аудит папки...'
                       : 'Загружаем пресеты рубрик...'}
                   </Typography>
                   <Typography variant="body2">
                     {isSubmitting
-                      ? 'Выполняются правила рубрики и генерация AI-рецензии.'
+                      ? lastRequest?.withAiReview
+                        ? 'Выполняются правила рубрики и генерация AI-рецензии.'
+                        : 'Выполняются локальные правила рубрики без обращения к n8n.'
                       : 'Подключаемся к локальному движку rubrica.'}
                   </Typography>
                 </CardContent>

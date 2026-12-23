@@ -133,4 +133,34 @@ describe('App — подмена ответов сервера, все сост�
     await user.click(screen.getByRole('button', { name: /Очистить/i }));
     expect(await screen.findByTestId('empty-result-state')).toBeInTheDocument();
   });
+
+  it('при выключенном переключателе n8n показывает локальный статус загрузки без упоминания AI/n8n', async () => {
+    const user = userEvent.setup();
+    let resolveDelayedAudit!: (res: Response) => void;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/presets')) return Promise.resolve(jsonResponse({ presets: MOCK_PRESETS }));
+      if (url.endsWith('/api/audits')) return Promise.resolve(jsonResponse({ audits: [] }));
+      if (url.endsWith('/api/audit') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          resolveDelayedAudit = resolve;
+        });
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    renderApp();
+    await screen.findByTestId('empty-result-state');
+
+    await user.click(screen.getByRole('checkbox', { name: /AI-рецензию через n8n/i }));
+    await user.click(screen.getByRole('button', { name: /Запустить аудит/i }));
+
+    expect(screen.getByTestId('loading-state')).toBeInTheDocument();
+    expect(screen.getByText(/Выполняем локальный аудит папки/i)).toBeInTheDocument();
+    expect(screen.queryByText(/запрашиваем n8n/i)).not.toBeInTheDocument();
+
+    resolveDelayedAudit(jsonResponse({ ...MOCK_AUDIT_PASS, withAiReview: false, aiReview: null }, 200));
+    expect(await screen.findByTestId('verdict-chip')).toHaveTextContent('PASS · 16 / 16');
+  });
 });

@@ -39,7 +39,7 @@ make mockup    # путь к интерактивному макету прот�
 - **Исходный код фронтенда (React + TS + MUI):** [`frontend/src/`](./frontend/src/)
 - **Реальный бэкенд-адаптер поверх `rubrica` + n8n:** [`backend/server.py`](./backend/server.py)
 - **Экспорт n8n workflow AI-рецензента:** [`workflow_n8n_rubrica_reviewer.json`](./workflow_n8n_rubrica_reviewer.json) (`Practice 8: Rubrica AI Audit Reviewer`, ID `P6Awmw4I7WAKBjE6`, активен)
-- **Клиентские тесты (8 тестов в 3 файлах, 100% pass):**
+- **Клиентские тесты (9 тестов в 3 файлах, 100% pass):**
   - [`frontend/src/__tests__/AuditForm.test.tsx`](./frontend/src/__tests__/AuditForm.test.tsx)
   - [`frontend/src/__tests__/AuditResultAndDialog.test.tsx`](./frontend/src/__tests__/AuditResultAndDialog.test.tsx)
   - [`frontend/src/__tests__/App.e2e.test.tsx`](./frontend/src/__tests__/App.e2e.test.tsx)
@@ -65,6 +65,7 @@ make mockup    # путь к интерактивному макету прот�
 3. **Строгая проверка типов TS (`noUnusedLocals`):** удалён неиспользуемый импорт `React` в `App.e2e.test.tsx`, чтобы `tsc --noEmit && vite build` проходил без единого предупреждения.
 4. **Интеграция с системным `PyYAML` и мягкая деградация n8n:** в `Makefile` явно задан `PYTHON ?= /usr/bin/python3` (где установлен `PyYAML`), а в `backend/server.py` реализована деградация Фичи B — если webhook n8n недоступен, вердикт аудита `rubrica` всё равно возвращается с предупреждением.
 5. **Устранение горизонтального переполнения на средних экранах (~1011px):** при визуальной проверке в браузере таблица находок в правой колонке CSS Grid (`1fr`) вызывала горизонтальный скролл и обрезала правый край чипа `PASS` и кнопки «Повторить попытку». Исправлено заменой треков сетки на `minmax(0, 1fr)` и добавлением `minWidth: 0` на обе колонки `Stack`.
+6. **Самоаудит фронтенд-проектов с `node_modules` и честный статус загрузки без AI:** при ручном тестировании выяснилось, что `rubrica.core._check_dir_count` делал `rglob("*")` без пропуска `node_modules` (исчерпывая лимит 20 000 файлов раньше `src/__tests__/`), а экран загрузки всегда писал «запрашиваем n8n» даже при выключенном переключателе. В адаптере `backend/server.py` добавлен быстрый обход через `os.walk` с отсечением `node_modules`/`dist`, а в `App.tsx` текст загрузки зависит от `lastRequest?.withAiReview` (добавлен регрессионный тест).
 
 ## Проверка по всем критериям (12 / 12 баллов)
 
@@ -81,4 +82,4 @@ make mockup    # путь к интерактивному макету прот�
 | 9 | Тестирование | Тесты валидации формы (пустые поля, пробелы, `/`, YAML) | 1 | `AuditForm.test.tsx` |
 | 10 | Тестирование | Тесты состояний (загрузка, пусто, успех, ошибка + Retry) с подменой `fetch` | 1 | `App.e2e.test.tsx`, `fixtures.ts` |
 | 11 | Тестирование | Сквозной клиентский E2E-тест от действия до видимого результата | 1 | `App.e2e.test.tsx` (полный проход сценария) |
-| | | **Итого** | **12** | **8 / 8 тестов проходят** |
+| | | **Итого** | **12** | **9 / 9 тестов проходят** |

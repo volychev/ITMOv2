@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ import tempfile
 import urllib.error
 import urllib.request
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,9 +24,54 @@ RUBRICA_SRC = REPO_ROOT / "practices" / "practice_04" / "rubrica" / "src"
 if str(RUBRICA_SRC) not in sys.path:
     sys.path.insert(0, str(RUBRICA_SRC))
 
+import rubrica.core as rubrica_core  # noqa: E402
 from rubrica.core import audit as run_rubrica_audit  # noqa: E402
 from rubrica.spec import SpecError, load_spec  # noqa: E402
-from rubrica.validate import InputRejected, validate_target  # noqa: E402
+from rubrica.validate import SKIP_DIRS, InputRejected, validate_target  # noqa: E402
+
+_EXTRA_SKIP_DIRS = SKIP_DIRS | {"dist", "build", "coverage"}
+
+
+def _fast_walk_files(target: Path):
+    """Обходит файлы с отсечением node_modules/.git/.venv/dist до спуска в них."""
+    for root, dirnames, filenames in os.walk(target):
+        dirnames[:] = sorted(d for d in dirnames if d not in _EXTRA_SKIP_DIRS)
+        root_path = Path(root)
+        for fname in sorted(filenames):
+            entry = root_path / fname
+            if not entry.is_symlink() and entry.is_file():
+                yield entry
+
+
+def _fast_check_dir_count(target: Path, rule: Any) -> tuple[bool, str]:
+    pattern = rule.glob or "*"
+    found: list[str] = []
+    for entry in _fast_walk_files(target):
+        rel = entry.relative_to(target).as_posix()
+        if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(rel, f"*/{pattern.lstrip('/')}"):
+            found.append(rel)
+    ok = len(found) >= rule.min_count
+    if ok:
+        sample = ", ".join(found[:3])
+        return True, f"{len(found)} файлов по {pattern} (например: {sample})"
+    return False, f"нужно минимум {rule.min_count} файлов по {pattern}, найдено {len(found)}"
+
+
+def _fast_detect_secrets(target: Path) -> Counter:
+    hits: Counter = Counter()
+    for entry in _fast_walk_files(target):
+        text, _ = rubrica_core._read_text(entry)
+        if text is None:
+            continue
+        if any(p.search(text) for p in rubrica_core._SECRET_PATTERNS):
+            hits[entry.relative_to(target).as_posix()] += 1
+    return hits
+
+
+# Адаптер ускоряет и исправляет dir_count/_detect_secrets для JS-проектов с node_modules,
+# не меняя исходный код практики 4.
+rubrica_core._HANDLERS["dir_count"] = _fast_check_dir_count
+rubrica_core._detect_secrets = _fast_detect_secrets
 
 N8N_WEBHOOK_URL = os.environ.get(
     "RUBRICA_N8N_WEBHOOK",
