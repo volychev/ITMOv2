@@ -1,0 +1,39 @@
+id: python_repo_hygiene
+title: Гигиена учебного репозитория (базовый чек-лист)
+
+rules:
+  - id: readme_exists
+    kind: file_exists
+    path: README.md
+    severity: blocker
+    title: В папке есть README.md
+    weight: 2
+
+  - id: makefile_exists
+    kind: file_exists
+    path: Makefile
+    severity: major
+    title: Есть Makefile для воспроизводимого запуска
+    weight: 2
+
+  - id: report_exists
+    kind: file_exists
+    path: REPORT.md
+    severity: major
+    title: Есть отчёт REPORT.md
+    weight: 2
+
+  - id: evidence_files
+    kind: dir_count
+    glob: evidence/*
+    min_count: 2
+    severity: minor
+    title: Есть минимум 2 файла подтверждений в evidence/
+    weight: 2
+
+  - id: no_env_file
+    kind: file_missing
+    path: .env
+    severity: blocker
+    title: Секреты в .env не попали в папку
+    weight: 2
