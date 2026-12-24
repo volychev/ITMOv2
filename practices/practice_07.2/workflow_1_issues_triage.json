@@ -1,0 +1,1055 @@
+{
+  "name": "Practice 7.2: Workflow 1 — GitHub Issues Triage",
+  "nodes": [
+    {
+      "id": "dbb7d724-c146-4864-b775-78113edcfbd1",
+      "name": "GitHub Issues Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ],
+      "webhookId": "4ff89200-487c-4850-b7e4-755c933de20e",
+      "credentials": {
+        "githubApi": {
+          "id": "ruXRFhdMLilxB1tH",
+          "name": "GitHub ITMO"
+        }
+      },
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "volychev",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ITMOv2",
+          "mode": "name"
+        },
+        "events": [
+          "issues"
+        ],
+        "options": {}
+      }
+    },
+    {
+      "id": "95e25421-6e98-4951-98c1-2712c0309ea4",
+      "name": "Is Issue Opened?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        340
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "988fdf93-405b-42b7-b99d-fa1f54e2e62f",
+              "leftValue": "={{ $json.body.action === 'opened' && !$json.body.issue?.pull_request }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "98f41fde-5ecb-4075-aaaa-afcece16f3ae",
+      "name": "Check Issue in Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ],
+      "alwaysOutputData": true,
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "Inij80dupj7TNUMZ",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.body.issue.number) }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 5
+      }
+    },
+    {
+      "id": "ef0798a4-7e42-43d5-9ac3-ad71029b6d6d",
+      "name": "Evaluate Issue Deduplication",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all();\nconst isDuplicate = rows.some(r => r.json && r.json.issue_id !== undefined && r.json.issue_id !== null && String(r.json.issue_id) !== '');\nconst body = $('GitHub Issues Trigger').first().json.body || {};\nconst issue = body.issue || {};\nreturn [{\n  json: {\n    is_duplicate: isDuplicate,\n    is_new: !isDuplicate,\n    issue_number: issue.number,\n    issue_id: String(issue.number),\n    title: issue.title || '',\n    body: issue.body || '',\n    author: issue.user?.login || 'unknown',\n    author_association: issue.author_association || 'NONE',\n    repo: body.repository?.full_name || 'volychev/ITMOv2',\n    created_at: issue.created_at || new Date().toISOString(),\n  }\n}];"
+      }
+    },
+    {
+      "id": "a2f68b77-a83a-419d-b795-8b67ffff0714",
+      "name": "Is New Issue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "62ef4bd6-e7db-4aa4-bcda-326bfffaed80",
+              "leftValue": "={{ $json.is_new }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "07cf20ce-c449-4334-ae2a-c503516ff33d",
+      "name": "Skip Duplicate Issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        620
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { status: 'skipped_duplicate', issue_id: $json.issue_id, reason: 'Already in processed_issues' } };"
+      }
+    },
+    {
+      "id": "13352270-a444-441d-b348-45cd605b7f99",
+      "name": "Is First-Time Contributor?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22251732-c09d-4346-a13f-bf62540dc195",
+              "leftValue": "={{ $json.author_association }}",
+              "rightValue": "NONE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5fcd705-44c7-495b-ab04-e362679af312",
+      "name": "Label: first-time-contributor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"first-time-contributor\"]}",
+        "options": {}
+      }
+    },
+    {
+      "id": "78965071-7c66-489e-8ada-cf090c12e383",
+      "name": "Welcome First-Time Contributor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1620,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Evaluate Issue Deduplication').first().json.repo }}/issues/{{ $('Evaluate Issue Deduplication').first().json.issue_number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: 'Привет, @' + $('Evaluate Issue Deduplication').first().json.author + '! Рады вашему первому вкладу в репозиторий. Пожалуйста, ознакомьтесь с [CONTRIBUTING.md](https://github.com/' + $('Evaluate Issue Deduplication').first().json.repo + '/blob/main/CONTRIBUTING.md).' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "ce92a8fa-d2f9-4286-953a-5645b90e1fcb",
+      "name": "Call Classifier Sub-workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "NwyNaXvZ6g59dQtG",
+          "mode": "id",
+          "cachedResultName": "Practice 7.2: Sub-workflow Issue Classifier"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "title": "={{ $json.title }}",
+            "body": "={{ $json.body }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "title",
+              "displayName": "title",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "display": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "de3d8a14-79ef-4480-a729-14a8f7e0869f",
+      "name": "Compute Final Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const meta = $('Evaluate Issue Deduplication').first().json;\nconst rawType = String($json.type || 'unknown').toLowerCase().trim();\nconst confidence = Number($json.confidence ?? 0);\nconst valid = ['bug', 'task', 'feature'];\nconst route = (confidence < 0.8 || !valid.includes(rawType)) ? 'unknown' : rawType;\nreturn [{\n  json: {\n    ...meta,\n    classified_type: rawType,\n    confidence,\n    route,\n  }\n}];"
+      }
+    },
+    {
+      "id": "fde90f62-e1a5-4ce8-af55-ede4e74b81e4",
+      "name": "Switch Issue Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1600,
+        300
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "03b13801-4f17-4c66-951e-3efda2b61f4b",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "bug",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bug"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "46e65ab9-c261-40e2-a40c-0ec6b3571501",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "task"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0025b8b4-3296-415f-a3de-967bec04ad73",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "feature",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "feature"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "610e49e9-de99-4154-8e72-46b4901d9a7f",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "unknown",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "unknown"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "3046754c-9d9a-46ca-a0b8-0bbf80817027",
+      "name": "Label: bug",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        120
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"bug\"]}",
+        "options": {}
+      }
+    },
+    {
+      "id": "3aee6417-0235-466c-b7b6-ff61980d7306",
+      "name": "Comment: bug",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2120,
+        120
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Compute Final Route').first().json.repo }}/issues/{{ $('Compute Final Route').first().json.issue_number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: '🐛 Спасибо за баг-репорт, @' + $('Compute Final Route').first().json.author + '!\\n\\nAI-классификатор определил тип **`bug`** (confidence: `' + $('Compute Final Route').first().json.confidence + '`). Мы поставили лейбл `bug` и передали задачу в работу. Если есть дополнительные логи или версия окружения — добавьте их в тред.' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "e022bc9b-1533-40bf-8444-f3b95283b5bf",
+      "name": "Label: task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        280
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"task\"]}",
+        "options": {}
+      }
+    },
+    {
+      "id": "18f2da87-478b-4ee4-a175-dba60fa1d6aa",
+      "name": "Comment: task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2120,
+        280
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Compute Final Route').first().json.repo }}/issues/{{ $('Compute Final Route').first().json.issue_number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: '📋 Спасибо за обращение, @' + $('Compute Final Route').first().json.author + '!\\n\\nAI-классификатор определил тип **`task`** (confidence: `' + $('Compute Final Route').first().json.confidence + '`). Проставлен лейбл `task`.' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "ed1354e0-6ee1-4c06-9863-3f4ea45cd790",
+      "name": "Label: feature-request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        440
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"feature-request\"]}",
+        "options": {}
+      }
+    },
+    {
+      "id": "1642d24f-db02-4539-9401-c9ea7d8cb070",
+      "name": "Comment: feature",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2120,
+        440
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $('Compute Final Route').first().json.repo }}/issues/{{ $('Compute Final Route').first().json.issue_number }}/comments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ body: '✨ Спасибо за идею, @' + $('Compute Final Route').first().json.author + '!\\n\\nAI-классификатор определил тип **`feature`** (confidence: `' + $('Compute Final Route').first().json.confidence + '`). Проставлен лейбл `feature-request`.' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "f27abb57-0c53-457b-bae1-cb00950f1ca8",
+      "name": "Label: needs-triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        600
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ILozrzQOMcEre174",
+          "name": "GitHub Bearer Auth"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/issues/{{ $json.issue_number }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-issue-triage"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"labels\": [\"needs-triage\"]}",
+        "options": {}
+      }
+    },
+    {
+      "id": "88c3e0dc-0575-4c9b-b1c7-9af3858a8406",
+      "name": "Save Issue to Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        340
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "Inij80dupj7TNUMZ",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Compute Final Route').first().json.issue_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue_id": "={{ $('Compute Final Route').first().json.issue_id }}",
+            "title": "={{ $('Compute Final Route').first().json.title }}",
+            "author": "={{ $('Compute Final Route').first().json.author }}",
+            "issue_type": "={{ $('Compute Final Route').first().json.route }}",
+            "confidence": "={{ $('Compute Final Route').first().json.confidence }}",
+            "created_at": "={{ $('Compute Final Route').first().json.created_at }}"
+          },
+          "matchingColumns": [
+            "issue_id"
+          ],
+          "schema": [
+            {
+              "id": "issue_id",
+              "displayName": "issue_id",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "issue_type",
+              "displayName": "issue_type",
+              "type": "string",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "type": "number",
+              "display": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "string",
+              "display": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GitHub Issues Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Issue Opened?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Issue Opened?": {
+      "main": [
+        [
+          {
+            "node": "Check Issue in Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Check Issue in Data Table": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Issue Deduplication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Issue Deduplication": {
+      "main": [
+        [
+          {
+            "node": "Is New Issue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Issue?": {
+      "main": [
+        [
+          {
+            "node": "Is First-Time Contributor?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Call Classifier Sub-workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip Duplicate Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is First-Time Contributor?": {
+      "main": [
+        [
+          {
+            "node": "Label: first-time-contributor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Label: first-time-contributor": {
+      "main": [
+        [
+          {
+            "node": "Welcome First-Time Contributor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Classifier Sub-workflow": {
+      "main": [
+        [
+          {
+            "node": "Compute Final Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Final Route": {
+      "main": [
+        [
+          {
+            "node": "Switch Issue Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Issue Type": {
+      "main": [
+        [
+          {
+            "node": "Label: bug",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label: task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label: feature-request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label: needs-triage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label: needs-triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label: bug": {
+      "main": [
+        [
+          {
+            "node": "Comment: bug",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment: bug": {
+      "main": [
+        [
+          {
+            "node": "Save Issue to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label: task": {
+      "main": [
+        [
+          {
+            "node": "Comment: task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment: task": {
+      "main": [
+        [
+          {
+            "node": "Save Issue to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label: feature-request": {
+      "main": [
+        [
+          {
+            "node": "Comment: feature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment: feature": {
+      "main": [
+        [
+          {
+            "node": "Save Issue to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label: needs-triage": {
+      "main": [
+        [
+          {
+            "node": "Save Issue to Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "versionId": "ef0fddca-e88a-4e24-bb80-9213097aa642",
+  "meta": {},
+  "id": "RAbMOBJdkpcii2qg",
+  "tags": []
+}
