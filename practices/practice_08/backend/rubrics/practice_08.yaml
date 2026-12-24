@@ -1,0 +1,61 @@
+id: practice_08
+title: Практика 8 — Rubrica Studio (фронтенд + макет + тесты)
+
+rules:
+  - id: mockup_present
+    kind: file_exists
+    path: mockup/rubrica-studio-mockup.html
+    severity: blocker
+    title: Интерактивный макет прототипа на месте
+    weight: 3
+
+  - id: theme_present
+    kind: file_exists
+    path: frontend/src/theme.ts
+    severity: major
+    title: Единая тема дизайн-системы MUI задана в theme.ts
+    weight: 1
+
+  - id: mui_dependency
+    kind: file_contains
+    path: frontend/package.json
+    pattern: '@mui/material'
+    severity: blocker
+    title: Подключена библиотека компонентов Material UI (MUI)
+    weight: 1
+
+  - id: backend_api_present
+    kind: file_exists
+    path: backend/server.py
+    severity: blocker
+    title: Подключён реальный бэкенд-адаптер поверх rubrica и n8n
+    weight: 2
+
+  - id: n8n_workflow_exported
+    kind: file_exists
+    path: workflow_n8n_rubrica_reviewer.json
+    severity: major
+    title: Экспорт n8n workflow для AI-рецензии приложен
+    weight: 1
+
+  - id: client_tests_present
+    kind: dir_count
+    glob: frontend/src/__tests__/*.test.tsx
+    min_count: 3
+    severity: blocker
+    title: Есть набор клиентских тестов (компоненты, валидация, состояния, E2E)
+    weight: 3
+
+  - id: makefile_present
+    kind: file_exists
+    path: Makefile
+    severity: major
+    title: Makefile с командами запуска и тестов на месте
+    weight: 1
+
+  - id: no_env_secrets
+    kind: file_missing
+    path: .env
+    severity: minor
+    title: Файл .env с секретами отсутствует в сдаче
+    weight: 1

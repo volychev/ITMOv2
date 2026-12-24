@@ -1,0 +1,174 @@
+{
+  "name": "Practice 8: Rubrica AI Audit Reviewer",
+  "nodes": [
+    {
+      "id": "404a6474-21a1-4534-8c00-acb0d1beb33e",
+      "name": "Rubrica Audit Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "dc5d9ee2-5d79-440a-9fa1-e72ffc323154",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rubrica-ai-review",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "7857a052-2697-4a56-ac95-2548ebc10204",
+      "name": "Prepare Audit Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const body = $json.body || $json;\nconst findings = Array.isArray(body.findings) ? body.findings : [];\nconst failed = findings.filter(f => !f.ok);\nconst passed = findings.filter(f => f.ok);\nconst failedSummary = failed.length\n  ? failed.map(f => `- [${f.severity}] ${f.title}: ${f.detail}`).join('\\n')\n  : 'Проваленных правил нет.';\nreturn [{\n  json: {\n    target: body.target || 'unknown',\n    spec_id: body.spec || body.spec_id || 'custom',\n    spec_title: body.spec_title || 'Пользовательская рубрика',\n    score: Number(body.score ?? 0),\n    max_score: Number(body.max_score ?? 0),\n    exit_code: Number(body.exit_code ?? 0),\n    passed_count: passed.length,\n    failed_count: failed.length,\n    warnings: Array.isArray(body.warnings) ? body.warnings : [],\n    failed_summary: failedSummary,\n  }\n}];"
+      }
+    },
+    {
+      "id": "591cd59b-2562-468f-9594-0c61ef3c204d",
+      "name": "AI Audit Reviewer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Ты — строгий, но доброжелательный ревьювер курса ИТМО по AI-инструментам.\nТебе передан результат автоматического аудита папки сдачи утилитой Rubrica.\n\nПапка: {{ $json.target }}\nРубрика: {{ $json.spec_title }} ({{ $json.spec_id }})\nБалл: {{ $json.score }} / {{ $json.max_score }} (пройдено: {{ $json.passed_count }}, провалено: {{ $json.failed_count }}, код возврата: {{ $json.exit_code }})\nПредупреждения: {{ $json.warnings.join('; ') || 'нет' }}\nПроваленные правила:\n{{ $json.failed_summary }}\n\nНапиши краткую рецензию на русском языке (3–4 предложения): оцени готовность работы к защите, выдели главные риски или похвали сильные стороны, и дай 1–2 конкретных шага перед сдачей. Без markdown-заголовков.",
+        "batching": {}
+      }
+    },
+    {
+      "id": "df8b5de2-0501-49de-9d6a-944d5f33fa25",
+      "name": "OpenAI Chat Model (Rubrica)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "ND6kUH83vuXyZIqu",
+          "name": "VseLLM OpenAI"
+        }
+      },
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-4.1-mini",
+          "mode": "id"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "id": "012dd236-ec9d-4857-8280-395f0bf526b1",
+      "name": "Format Review Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const meta = $('Prepare Audit Context').first().json;\nconst text = String($json.text || $json.output || 'Рецензия сформирована.').trim();\nreturn [{\n  json: {\n    status: 'ok',\n    source: 'n8n-itmo.cyrweb.ru',\n    model: 'openai/gpt-4.1-mini',\n    verdict: meta.exit_code === 0 ? 'READY' : (meta.exit_code === 2 ? 'BLOCKED' : 'NEEDS_FIXES'),\n    summary: text,\n    generated_at: new Date().toISOString(),\n  }\n}];"
+      }
+    },
+    {
+      "id": "7fb2ab2a-448d-4e31-87d3-1be961631034",
+      "name": "Respond to Rubrica UI",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Rubrica Audit Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Audit Context": {
+      "main": [
+        [
+          {
+            "node": "AI Audit Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Rubrica)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Audit Reviewer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Audit Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Format Review Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Review Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Rubrica UI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "versionId": "42e5bbae-cab6-450d-9618-813efdcee88c",
+  "meta": {},
+  "id": "P6Awmw4I7WAKBjE6",
+  "tags": []
+}
